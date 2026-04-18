@@ -1,0 +1,11 @@
+--- a/figlet.c	2026-05-03 11:16:06.822180375 -0700
++++ b/figlet.c	2026-05-03 11:16:06.834373120 -0700
+@@ -703,7 +703,7 @@
+   int namelen;
+ 
+   namelen = MYSTRLEN(fontdirname);
+-  fontpath = (char*)alloca(sizeof(char)*
++  fontpath = (char*)malloc(sizeof(char)*
+     (namelen+MYSTRLEN(name)+MYSTRLEN(suffix)+2));
+   fontfile = NULL;
+   if (!hasdirsep(name)) {  /* not a full path name */

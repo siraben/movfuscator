@@ -1,0 +1,19 @@
+--- a/which.c	2026-05-03 11:15:53.116110638 -0700
++++ b/which.c	2026-05-03 11:15:53.133110725 -0700
+@@ -477,6 +477,7 @@
+ 
+ int main(int argc, char *argv[])
+ {
++  int function_start_type = 0;
+   char *path_list = getenv("PATH");
+   int short_option, fail_count = 0;
+   static int long_option;
+@@ -595,7 +596,7 @@
+     return -1;
+   }
+ 
+-  int function_start_type = 0;
++  /* hoisted to top of main */
+   if (read_alias || read_functions)
+   {
+     char buf[1024];

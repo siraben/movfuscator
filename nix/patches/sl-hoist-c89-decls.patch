@@ -1,0 +1,50 @@
+--- a/sl.c	2026-05-03 11:15:23.541960877 -0700
++++ b/sl.c	2026-05-03 11:15:23.589498927 -0700
+@@ -192,12 +192,12 @@
+     static char *car[LOGOHEIGHT + 1]
+         = {LCAR1, LCAR2, LCAR3, LCAR4, LCAR5, LCAR6, DELLN};
+ 
+-    if (NUMBER < 0)
+-        NUMBER = 2;
+-
+     int i, j, y, py = 0;
+     int LOGOLENGTH = 42 + 21*NUMBER;
+ 
++    if (NUMBER < 0)
++        NUMBER = 2;
++
+     if (x < - LOGOLENGTH)  return ERR;
+     y = LINES / 2 - 3;
+ 
+@@ -241,12 +241,12 @@
+         = {COAL01, COAL02, COAL03, COAL04, COAL05,
+            COAL06, COAL07, COAL08, COAL09, COAL10, COALDEL};
+ 
+-    if (NUMBER < 0)
+-        NUMBER = 1;
+-
+     int y, i, j, dy = 0;
+     int D51LENGTH = 54 + 29*NUMBER;
+ 
++    if (NUMBER < 0)
++        NUMBER = 1;
++
+     if (x < - D51LENGTH)  return ERR;
+     y = LINES / 2 - 5;
+ 
+@@ -323,12 +323,12 @@
+         = {COALDEL, COAL01, COAL02, COAL03, COAL04, COAL05,
+            COAL06, COAL07, COAL08, COAL09, COAL10, COALDEL};
+ 
+-    if (NUMBER < 0)
+-        NUMBER = 1;
+-
+     int y, i, j, dy = 0;
+     int C51LENGTH = 58 + 29*NUMBER;
+ 
++    if (NUMBER < 0)
++        NUMBER = 1;
++
+     if (x < - C51LENGTH)  return ERR;
+     y = LINES / 2 - 5;
+ 
