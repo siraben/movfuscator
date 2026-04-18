@@ -116,9 +116,91 @@
             platforms = [ "x86_64-linux" "i686-linux" ];
           };
         };
+        # A gcc-compatible shim around movcc. Nixpkgs' cc-wrapper and autotools
+        # pass many flags movcc's lcc driver would reject or, worse, misread
+        # (e.g. -B). This shim drops the incompatible flags and forwards the
+        # rest to movcc. It is installed as both `cc` and `gcc` so tooling
+        # that dispatches on either name finds it.
+        movccUnwrapped = pkgs.runCommand "movcc-unwrapped" {
+          inherit movfuscator;
+          passthru = { isGNU = false; isClang = false; };
+        } ''
+          mkdir -p $out/bin
+          cat > $out/bin/movcc-shim <<'SHIM'
+          #!${pkgs.bash}/bin/bash
+          # Filter gcc-style argv down to something movcc accepts.
+          # lcc's driver treats unknown flags in link mode as ld options, so
+          # flags like "-mno-omit-leaf-frame-pointer" reach ld and break it
+          # (ld reads "-m no-omit-leaf-frame-pointer" as an emulation). Drop
+          # everything that movcc can't possibly use.
+          args=()
+          skip_next=0
+          for a in "$@"; do
+            if [ $skip_next -eq 1 ]; then skip_next=0; continue; fi
+            case "$a" in
+              -m*) ;;                             # all -m* (march/mtune/mno-*)
+              -O|-O0|-O1|-O2|-O3|-Os|-Og|-Oz) ;;
+              -std=*|-ansi|-pedantic|-pedantic-errors) ;;
+              -W*|-w) ;;                          # -Wall, -Wl,..., -W*
+              -f*) ;;                             # fortify, stack-protector, PIE/PIC, etc.
+              -g|-g0|-g1|-g2|-g3|-ggdb*|-gdwarf*) ;;
+              -pipe|-pthread|-flto|-fuse-ld=*) ;;
+              # Nix cc-wrapper sprays -B<path> which lcc reinterprets as
+              # "path to rcc" — drop it entirely.
+              -B*) ;;
+              -isystem|--sysroot|-idirafter|--param) skip_next=1 ;;
+              --sysroot=*) ;;
+              *) args+=("$a") ;;
+            esac
+          done
+          exec ${movfuscator}/bin/movcc "''${args[@]}"
+          SHIM
+          chmod +x $out/bin/movcc-shim
+          for name in cc gcc; do ln -s movcc-shim $out/bin/$name; done
+        '';
+
+        # Real cc-wrapper wrapping the shim. libc/bintools are pinned to
+        # 32-bit since movcc's output is always i386.
+        movccCC = pkgs.wrapCCWith {
+          cc = movccUnwrapped;
+          bintools = pkgs.wrapBintoolsWith {
+            bintools = pkgs.binutils-unwrapped;
+            libc = glibc32;
+          };
+          libc = glibc32;
+        };
+
+        # Stdenv whose cc is movfuscator. Extending pkgsCross.gnu32 via
+        # .extend tries to re-run stdenv bootstrap (with bootstrap-file
+        # invariants that break when swapping cc), so we derive the stdenv
+        # directly and apply it per-package via .override.
+        stdenvMov = pkgs.stdenvAdapters.overrideCC pkgs.stdenv movccCC;
+
+        # Minimal sanity demo: compile a tiny hello.c entirely with movcc via
+        # the wrapped stdenv. No autotools, no gnulib.
+        helloMinimal = stdenvMov.mkDerivation {
+          pname = "hello-mov-minimal";
+          version = "0";
+          src = pkgs.writeTextDir "hello.c" ''
+            #include <stdio.h>
+            int main(void) { puts("hello from the mov-only C compiler"); return 0; }
+          '';
+          dontConfigure = true;
+          buildPhase = "cc -o hello hello.c";
+          installPhase = "mkdir -p $out/bin && cp hello $out/bin/";
+        };
       in {
         packages.default = movfuscator;
         packages.movfuscator = movfuscator;
+        packages.movccUnwrapped = movccUnwrapped;
+        packages.helloMinimal = helloMinimal;
+        packages.hello-mov = (pkgs.hello.override { stdenv = stdenvMov; })
+          .overrideAttrs (_: {
+            # Movcc emits i686 ELFs; the autoconf runtime probes would
+            # otherwise reject the compiler as "cannot run C programs"
+            # since the build host is x86_64.
+            configureFlags = [ "--host=i686-pc-linux-gnu" ];
+          });
 
         devShells.default = pkgs.mkShell {
           packages = [ gccPkg pkgs.gnumake pkgs.patch pkgs.git ];
